@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./envs:/app/envs
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    environment:
+      - ENVIRONMENT=dev
+    env_file:
+      - ./envs/env.dev
+    depends_on:
+      - redis
+    networks:
+      - ai-assistant-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:8000/api/v1
+    depends_on:
+      - backend
+    networks:
+      - ai-assistant-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ai-assistant-network
+    restart: unless-stopped
+
+  # Optional: Ollama service for local LLM
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    networks:
+      - ai-assistant-network
+    restart: unless-stopped
+    profiles:
+      - ollama
+
+volumes:
+  redis_data:
+  ollama_data:
+
+networks:
+  ai-assistant-network:
+    driver: bridge
